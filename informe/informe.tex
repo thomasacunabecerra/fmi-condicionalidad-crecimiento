@@ -1,0 +1,146 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}\usepackage[utf8]{inputenc}
+\usepackage[spanish,es-tabla,es-noshorthands]{babel}
+\usepackage{lmodern,microtype,amsmath,amssymb,booktabs,graphicx,xspace,caption}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage[hidelinks]{hyperref}
+\captionsetup{font=small,labelfont=bf}\setlength{\parskip}{5pt}\setlength{\emergencystretch}{2em}
+\input{generado/numeros_replica.tex}\input{generado/numeros_estimacion.tex}
+\newcommand{\nota}[1]{\par\vspace{3pt}{\footnotesize #1\par}}
+\title{\textbf{Condicionalidad del FMI y Crecimiento Económico}\\[4pt]\large Una aplicación del modelo Heckit}
+\author{Thomas J. Acuña Becerra\\[2pt]\small Facultad de Ciencias Económicas, Universidad Nacional de Córdoba\\[6pt]
+\small Basado en el trabajo final de Econometría II realizado junto a\\\small Mauricio Perlo y Gonzalo M. Diaz Mac William\thanks{Presentado en julio de 2026. Esta versión corrige la base de datos y actualiza los resultados y las conclusiones; los cambios están detallados en el repositorio. Se utilizó asistencia de IA (Claude, de Anthropic) para el código, la revisión de los datos y la redacción.}}
+\date{Diciembre de 2026}
+\begin{document}
+\maketitle
+
+\section{Nuestra pregunta de investigación}
+Cuando un país firma un programa con el FMI no recibe toda la plata junta. Los desembolsos llegan en etapas y, para acceder a cada uno, el gobierno tiene que cumplir condiciones: bajar el déficit, acumular reservas, aprobar una reforma. Algunos programas tienen muy pocas condiciones y otros tienen decenas.
+
+\begin{quote}\textit{¿La cantidad de condiciones vinculantes que impone el FMI en sus programas afecta el crecimiento económico de los países prestatarios?}\end{quote}
+
+Se puede argumentar para los dos lados. Las condiciones pueden ordenar las cuentas públicas y recuperar la confianza, o pueden obligar a un ajuste que enfríe todavía más la economía. Por eso fuimos a los datos.
+
+\textbf{El problema de selección.} Los países entran a un programa del FMI precisamente porque atraviesan dificultades: pocas reservas, deuda alta, déficit de cuenta corriente. Comparar directamente el crecimiento de países con y sin programa confunde el efecto del programa con las razones por las que se lo pidió. Es como comparar la salud de quienes están internados con la de quienes no lo están y concluir que los hospitales enferman.
+
+\section{¿Por qué no alcanza con MCO?}
+En muchos problemas económicos la muestra disponible no es aleatoria. El ejemplo clásico es el de los salarios, que solo se observan si la persona trabaja. En nuestro caso, la cantidad de condiciones solo existe si el país entró a un programa.
+
+Conviene distinguir este problema de otros parecidos (Maddala, 1986; Pérez López, 2006). Con \textit{censura} conocemos las características de todos, pero no el valor exacto del resultado fuera de un rango. Con \textit{truncamiento} esas observaciones directamente no están en la muestra. En la \textit{selección muestral}, lo que determina si observamos el dato es una decisión aparte: entrar o no al programa.
+
+Heckman (1979) plantea dos ecuaciones. La de resultado se observa solo si $d_i=1$, y la de selección determina quién entra:
+\[
+y_i=x_i'\beta+u_i,\qquad\qquad d_i=1\ \text{ si }\ z_i'\gamma+v_i>0 .
+\]
+Si $u_i$ y $v_i$ están correlacionados, lo mismo que no vemos y que empuja a un país a entrar al programa también afecta su crecimiento. Por ejemplo, un gobierno que perdió la confianza de los mercados. En ese caso, para los países que entraron,
+\[
+E[y_i\mid x_i,d_i=1]=x_i'\beta+\rho\,\sigma_u\,\lambda(z_i'\gamma),\qquad \lambda(\cdot)=\frac{\phi(\cdot)}{\Phi(\cdot)} .
+\]
+
+Si nos fijamos en esta última ecuación, es exactamente el problema de una variable relevante omitida. El término $\lambda$, la razón inversa de Mills, debería estar en la regresión, y quien estima por MCO con los países seleccionados no lo incluye. Ese fue el descubrimiento de Heckman: el sesgo de selección es un caso particular de algo que ya sabíamos tratar.
+
+La solución se hace en dos etapas. Primero, un probit para la probabilidad de entrar al programa, del que se obtiene $\hat\lambda_i$. Después, MCO sobre los países que entraron, con $\hat\lambda_i$ como una variable más.
+
+Para que funcione bien se necesita una \textbf{restricción de exclusión}: una variable que mueva la probabilidad de entrar al programa, pero que no afecte directamente al crecimiento. Sin ella, $\hat\lambda$ se parece demasiado a los otros controles y la regresión no puede distinguirlos.
+
+\section{Los datos}
+Armamos un panel país-año con tres fuentes:
+\begin{itemize}\setlength{\itemsep}{2pt}
+\item \textbf{IMF Monitor} (Kentikelenis, Stubbs y King): todos los arreglos del FMI y, dentro de cada uno, cada condición individual.
+\item \textbf{World Economic Outlook} (FMI): crecimiento del PBI real, resultado fiscal, deuda pública y cuenta corriente.
+\item \textbf{Database of Political Institutions} (BID): años con elecciones ejecutivas o legislativas.
+\end{itemize}
+
+Las tres bases no vienen listas para usarse juntas. Estas fueron las decisiones principales:
+\begin{itemize}\setlength{\itemsep}{2pt}
+\item \textbf{Período 1980--2019.} El WEO trae proyecciones hasta \anioMax, pero IMF Monitor llega a 2019. Dejar los años posteriores hubiera sido contar como ``sin programa'' a países que en 2020 recurrieron al Fondo por la pandemia.
+\item \textbf{Solo condiciones vinculantes.} Son las que el país debe cumplir (o pedir un \textit{waiver}) para que se apruebe el desembolso. Las no vinculantes son marcadores de progreso. También sacamos las versiones repetidas de una misma condición.
+\item \textbf{Solo países.} El WEO mezcla países con agregados como ``Economías Avanzadas'' o ``África Subsahariana'', que eliminamos.
+\item \textbf{Un mismo código por país.} Cada base nombra a los países a su manera, así que las unimos por código. Cuando no hay registro electoral, lo dejamos como dato faltante y no como ``sin elecciones''.
+\end{itemize}
+
+El panel final tiene \nPais países y \nFilas observaciones país-año, de las cuales el \pctCorr{}\,\% corresponde a años con un programa vigente. Los datos fiscales y de deuda son escasos antes de 1990, por lo que las estimaciones hablan sobre todo de las tres décadas siguientes. Un año bajo programa tiene en promedio unas 20 condiciones vinculantes.
+
+\section{Nuestro modelo}
+\textbf{Ecuación de selección} (probit): ¿el país $i$ está bajo un programa del FMI en el año $t$?
+\begin{align*}
+\Pr(\text{IMFn}_{it}=1)=\Phi\big(&\gamma_0+\gamma_1\text{deuda}_{i,t-1}+\gamma_2\text{fiscal}_{i,t-1}+\gamma_3\text{cuenta corriente}_{i,t-1}\\&+\gamma_4\text{crecimiento}_{i,t-1}+\gamma_5\text{electoral}_{it}\big)
+\end{align*}
+\textbf{Ecuación de resultado} (para los años con programa):
+\[
+\text{crecimiento}_{it}=\beta_0+\beta_1\text{BA2}_{it}+\beta_2\text{deuda}_{i,t-1}+\beta_3\text{fiscal}_{i,t-1}+\delta\hat\lambda_{it}+\varepsilon_{it}
+\]
+
+La variable que nos interesa es \textbf{BA2}, el conteo de condiciones vinculantes de cada año. Los controles macro van rezagados un año porque queremos la foto del país antes de sentarse a negociar, y no después de que el programa ya influyó sobre ella.
+
+Como restricción de exclusión usamos el \textbf{año electoral}. La idea es que ningún gobierno quiere anunciar un acuerdo con el Fondo en plena campaña, mientras que una elección no debería mover por sí sola el crecimiento del año.
+
+\section{Resultados}
+\subsection*{¿Quiénes entran a un programa?}
+\begin{table}[ht]\centering\caption{Ecuación de selección (probit)}\label{tab:sel}
+\small\input{generado/seleccion.tex}
+\nota{Errores estándar entre paréntesis, agrupados por país. *** p<0,01; ** p<0,05; * p<0,10.}\end{table}
+
+La cuenta corriente es la variable que mejor anticipa la entrada (tabla~\ref{tab:sel}). Un país que gasta en el exterior más dólares de los que genera termina, tarde o temprano, buscando quién se los preste. Es la historia clásica de la crisis de balance de pagos. La deuda va en la dirección esperada, aunque no llega a ser significativa, y el resultado fiscal nos sorprendió: tiene el signo contrario al que esperábamos.
+
+El año electoral, en cambio, no resultó significativo. Una posible razón es que, cuando se acaban las reservas, el calendario político deja de ser una opción. Un gobierno puede querer esperar a que pasen las elecciones, pero la corrida no espera. Para el modelo es un problema, porque nos quedamos sin una buena restricción de exclusión.
+
+\subsection*{¿Las condiciones afectan el crecimiento?}
+\begin{table}[ht]\centering\caption{Ecuación de resultado: crecimiento del PBI real}\label{tab:res}
+\small\input{generado/resultados.tex}
+\nota{Errores estándar entre paréntesis, agrupados por país (en el Heckit, por bootstrap con 999 repeticiones). MCO y Heckit usan las mismas observaciones. *** p<0,01; ** p<0,05; * p<0,10.}\end{table}
+
+En las dos primeras columnas de la tabla~\ref{tab:res}, diez condiciones más se asocian con \hkBAdiez puntos adicionales de crecimiento en el año. MCO y Heckit dan prácticamente lo mismo y la razón inversa de Mills no es significativa.
+
+Hay que tener cuidado con cómo se lee eso. \textbf{No significa que hayamos descartado el sesgo de selección.} Sin una restricción de exclusión que funcione, el Heckit no tiene con qué detectarlo. De hecho, el resultado de $\hat\lambda$ cambia mucho según qué países y qué controles se incluyan. Si se agregan la cuenta corriente y el crecimiento rezagados a la segunda etapa, el modelo da una correlación entre errores mayor que uno, algo imposible. Hill, Adkins y Bender (2003) estudian justamente lo delicada que es la inferencia en este tipo de modelos.
+
+La tercera columna toma otro camino. En lugar de comparar países distintos entre sí, compara a cada país consigo mismo y descuenta los años buenos o malos para todo el mundo, como 2009. El coeficiente baja un tercio: diez condiciones más se asocian con \feDiez puntos de crecimiento. Parte de lo que parecía efecto de las condiciones eran diferencias entre países y entre épocas.
+
+\subsection*{¿Más condiciones, más crecimiento?}
+Si las condiciones ayudaran por sí mismas, un programa con 40 debería asociarse con más crecimiento que uno con 10. No es lo que encontramos (figura~\ref{fig:tramos}).
+
+\begin{figure}[ht]\centering\includegraphics[width=.86\textwidth]{generado/tramos.pdf}
+\caption{Crecimiento según la cantidad de condiciones vinculantes}\label{fig:tramos}
+\nota{Diferencia respecto de los años de programa sin condiciones, en puntos porcentuales. Mismos controles y efectos que la tercera columna de la tabla~\ref{tab:res}. Las barras son intervalos de confianza del 95\,\%.}\end{figure}
+
+La diferencia está entre no tener ninguna condición y tener alguna. A partir de ahí, sumar más no cambia mucho. Si miramos solo los años con al menos una condición, el coeficiente de BA2 cae a la mitad y deja de ser significativo ($p=\posP$). Tampoco hay relación entre las condiciones de un año y el crecimiento del siguiente ($p=\lagP$), que es cuando una reforma debería empezar a rendir.
+
+¿Quiénes son los años sin condiciones? En casi la mitad, el programa estuvo vigente seis meses o menos, porque recién empezaba o ya terminaba. Esto sugiere otra lectura: no es que las condiciones hagan crecer al país, sino que cuando al país le va razonablemente bien el programa sigue en marcha, y un programa en marcha acumula condiciones. Cuando la economía se derrumba, el programa se cae y las condiciones dejan de contarse. Con nuestros datos no podemos probarlo, pero es compatible con lo que vemos.
+
+\section{Conclusiones}
+\begin{itemize}\setlength{\itemsep}{3pt}
+\item \textbf{Hay una asociación positiva, pero chica,} entre condiciones vinculantes y crecimiento en el mismo año. No alcanza para decir que exigir más haga crecer más. Tampoco encontramos que lo frene.
+\item \textbf{La diferencia pasa por tener condiciones o no, y no por cuántas son.} Entre los años que tienen al menos una, la cantidad no hace una diferencia que podamos detectar.
+\item \textbf{Al Fondo se llega por falta de dólares.} El déficit de cuenta corriente anticipa la entrada a un programa; el calendario electoral, no.
+\item \textbf{El desafío de la exclusión.} El Heckit es tan bueno como su restricción de exclusión, y el año electoral resultó débil. Encontrar una variable que explique la entrada al programa y no el crecimiento sigue siendo la parte más difícil.
+\end{itemize}
+
+\textbf{Limitaciones.} BA2 cuenta condiciones, pero no mide qué tan duras son: un techo de déficit exigente y uno cómodo valen lo mismo. Además, el Heckit se ocupa de quién entra al programa, no de cuántas condiciones le tocan a cada uno, y eso también depende de la situación del país y de su poder de negociación.
+
+\textbf{Posibles líneas futuras.} Probar como restricción de exclusión la membresía no permanente en el Consejo de Seguridad de la ONU, con la precaución de que Dreher, Sturm y Vreeland (2013) la vinculan también con la cantidad de condiciones. Desagregar BA2 por área de política (monetaria, fiscal, externa) y distinguir por tipo de arreglo, porque un Stand-By de corto plazo y un programa de Facilidades Extendidas no buscan lo mismo.
+
+\clearpage
+\section*{Referencias}
+\begingroup\setlength{\parindent}{-1.5em}\leftskip=1.5em\setlength{\parskip}{6pt}
+
+Dreher, A., Sturm, J.-E. y Vreeland, J. R. (2013). \emph{Politics and IMF conditionality}. Working Paper No. 4308. CESifo.
+
+Heckman, J. J. (1979). Sample selection bias as a specification error. \emph{Econometrica}, 47(1), 153--161.
+
+Hill, R. C., Adkins, L. C. y Bender, K. A. (2003). Test statistics and critical values in selectivity models. En T. B. Fomby y R. C. Hill (Eds.), \emph{Maximum likelihood estimation of misspecified models: Twenty years later} (Vol. 17, pp. 75--105). Emerald.
+
+Maddala, G. S. (1986). \emph{Limited-Dependent and Qualitative Variables in Econometrics}. Cambridge University Press.
+
+Pérez López, C. (2006). \emph{Problemas Resueltos de Econometría}. Thomson.
+\par\endgroup
+
+\section*{Fuentes de datos}
+\begingroup\setlength{\parindent}{-1.5em}\leftskip=1.5em\setlength{\parskip}{6pt}
+
+Banco Interamericano de Desarrollo. \emph{Database of Political Institutions 2023}. \url{https://doi.org/10.60966/8tx1xs4i}
+
+Fondo Monetario Internacional. \emph{World Economic Outlook}, series del DataMapper. Descarga del 13 de julio de 2026.
+
+Kentikelenis, A., Stubbs, T. y King, L. \emph{IMF Monitor}. \url{https://www.imfmonitor.org}
+\par\endgroup
+\end{document}
